@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\SpeechTracker.cs" Link="SpeechTracker.cs" />
+    <Compile Include="..\BlockListData.cs" Link="BlockListData.cs" />
+    <Compile Include="..\ImportRequestPacer.cs" Link="ImportRequestPacer.cs" />
+  </ItemGroup>
+</Project>
