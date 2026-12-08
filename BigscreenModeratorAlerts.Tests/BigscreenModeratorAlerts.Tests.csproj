@@ -8,5 +8,6 @@
     <Compile Include="..\SpeechTracker.cs" Link="SpeechTracker.cs" />
     <Compile Include="..\BlockListData.cs" Link="BlockListData.cs" />
     <Compile Include="..\ImportRequestPacer.cs" Link="ImportRequestPacer.cs" />
+    <Compile Include="..\BlockListOrder.cs" Link="BlockListOrder.cs" />
   </ItemGroup>
 </Project>

@@ -31,6 +31,16 @@ Check(SpeechTracker.TryParseMode("always", out selected) && selected == AlertMod
 Check(SpeechTracker.TryParseMode("off", out selected) && selected == AlertMode.Off, "saved off mode");
 Check(!SpeechTracker.TryParseMode("unknown", out selected) && selected == AlertMode.FirstTenMinutes, "invalid saved mode reported with default");
 
+var blocks = new List<(string Id, long Time)>
+{
+    ("old", 10), ("same-1", 20), ("unknown", 0), ("new", 30), ("same-2", 20)
+};
+var sortedBlocks = BlockListOrder.NewestFirst(blocks, block => block.Time);
+Check(string.Join(",", sortedBlocks.ConvertAll(block => block.Id)) == "new,same-1,same-2,old,unknown",
+    "blocked users sort newest first across pages, preserving ties and placing missing timestamps last");
+Check(blocks[0].Id == "old" && BlockListOrder.NewestFirst(new List<long>(), value => value).Count == 0,
+    "sorting preserves input and handles an empty list");
+
 var backup = BlockListData.Serialize(new List<BlockEntry>
 {
     new BlockEntry { SocialId = "id-1", Username = "One" },

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
-    <Version>0.5.9</Version>
+    <Version>0.6.0</Version>
     <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Bigscreen</GameDir>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>

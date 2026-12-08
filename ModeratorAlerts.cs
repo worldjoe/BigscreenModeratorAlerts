@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -16,7 +17,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-[assembly: MelonInfo(typeof(BigscreenModeratorAlerts.ModeratorAlerts), "Bigscreen Moderator Alerts", "0.5.9", "Copilot")]
+[assembly: MelonInfo(typeof(BigscreenModeratorAlerts.ModeratorAlerts), "Bigscreen Moderator Alerts", "0.6.0", "Copilot")]
 [assembly: MelonGame("Bigscreen Inc.", "Bigscreen")]
 
 namespace BigscreenModeratorAlerts
@@ -46,6 +47,7 @@ namespace BigscreenModeratorAlerts
         private float nextMenuSearch;
         private MenuScrolling? menuScrolling;
         private BlockListTransfer? blockListTransfer;
+        private BlockedUsersSorting? blockedUsersSorting;
         private EditRoomPageNext? roomPage;
         private Il2CppSystem.Action<string>? roomCallback;
         private string roomScript = "";
@@ -68,6 +70,7 @@ namespace BigscreenModeratorAlerts
             instance = this;
             menuScrolling = new MenuScrolling(LoggerInstance);
             blockListTransfer = new BlockListTransfer(LoggerInstance);
+            blockedUsersSorting = new BlockedUsersSorting(LoggerInstance);
             enabled = PlayerPrefs.GetInt(TimedKey, 1) == 1;
             string savedMode = PlayerPrefs.GetString(ModeKey, "first");
             if (!SpeechTracker.TryParseMode(savedMode, out mode))
@@ -236,6 +239,7 @@ namespace BigscreenModeratorAlerts
             }
             menuScrolling?.Dispose();
             blockListTransfer?.Stop();
+            blockedUsersSorting?.Stop();
             if (roomPage != null && roomPage.gameObject.activeInHierarchy)
             {
                 var webView = BackgroundBrowser.GetWebView(roomPage.webViewId);
@@ -319,6 +323,7 @@ namespace BigscreenModeratorAlerts
                 pending.Clear();
                 speech.Clear();
                 ClearAlertTarget();
+                blockedUsersSorting?.Stop();
             }
             InvalidateRoomRequest();
             LoggerInstance.Msg($"Moderator Alerts {(value ? "enabled" : "disabled")}.");
@@ -451,7 +456,127 @@ namespace BigscreenModeratorAlerts
             profile.RemoteUser = user;
             profile.SocialProfile = user.SocialProfile;
             profile.UpdateUI();
+            WireProfileModerationButtons(profile, user);
             notification.StateOnClicked = BigUIState.UserProfile;
+        }
+
+        private void WireProfileModerationButtons(UserProfile profile, RemoteUser user)
+        {
+            BigUIButton? kickButton = profile.kickUserButton;
+            if (kickButton != null)
+            {
+                kickButton.OnPoked.RemoveAllListeners();
+                UnityAction<Il2CppSystem.Object> listener =
+                    (UnityAction<Il2CppSystem.Object>)new Action<Il2CppSystem.Object>(_ => StartKick(user));
+                kickButton.OnPoked.AddListener(listener);
+            }
+            BigUIButton? blockButton = profile.blockUserButton;
+            if (blockButton != null)
+            {
+                blockButton.OnPoked.RemoveAllListeners();
+                UnityAction<Il2CppSystem.Object> listener =
+                    (UnityAction<Il2CppSystem.Object>)new Action<Il2CppSystem.Object>(_ =>
+                        StartBlock(user.SocialProfile));
+                blockButton.OnPoked.AddListener(listener);
+            }
+        }
+
+        private void StartKick(RemoteUser user)
+        {
+            MelonCoroutines.Start(RunKick(user));
+        }
+
+        private IEnumerator RunKick(RemoteUser user)
+        {
+            var cancellation = new Il2CppSystem.Threading.CancellationTokenSource();
+            var request = Api.KickUserFromRoom(user, cancellation.Token);
+            if (request == null)
+            {
+                LoggerInstance.Error("Kick request did not start.");
+                yield break;
+            }
+            while (!request.IsCompleted)
+                yield return null;
+            if (request.IsCanceled)
+                LoggerInstance.Warning("Kick request was cancelled.");
+            else if (request.IsFaulted)
+                LoggerInstance.Error("Kick request failed: " + request.Exception);
+            else if (request.Result)
+                LoggerInstance.Msg("Kicked " + user.SocialProfile.Username + " from the room.");
+            else
+                LoggerInstance.Warning("Bigscreen rejected the kick.");
+        }
+
+        private void StartBlock(RemoteSocialProfile socialProfile)
+        {
+            MelonCoroutines.Start(RunBlock(socialProfile));
+        }
+
+        private IEnumerator RunBlock(RemoteSocialProfile remoteProfile)
+        {
+            var cancellation = new Il2CppSystem.Threading.CancellationTokenSource();
+            var lookup = Api.GetSocialProfile(remoteProfile.SocialId, cancellation.Token);
+            if (lookup == null)
+            {
+                LoggerInstance.Error("Block request did not start: profile lookup unavailable.");
+                yield break;
+            }
+            while (!lookup.IsCompleted)
+                yield return null;
+            if (lookup.IsCanceled)
+            {
+                LoggerInstance.Warning("Block profile lookup was cancelled.");
+                yield break;
+            }
+            if (lookup.IsFaulted)
+            {
+                LoggerInstance.Error("Block profile lookup failed: " + lookup.Exception);
+                yield break;
+            }
+            SocialProfile? profile = lookup.Result;
+            if (profile == null)
+            {
+                LoggerInstance.Error("Block request did not receive a profile.");
+                yield break;
+            }
+            var request = Api.BlockUser(profile, cancellation.Token);
+            if (request == null)
+            {
+                LoggerInstance.Error("Block request did not start.");
+                yield break;
+            }
+            while (!request.IsCompleted)
+                yield return null;
+            if (request.IsCanceled)
+                LoggerInstance.Warning("Block request was cancelled.");
+            else if (request.IsFaulted)
+                LoggerInstance.Error("Block request failed: " + request.Exception);
+            else if (request.Result)
+                LoggerInstance.Msg("Blocked " + remoteProfile.Username + ".");
+            else
+                LoggerInstance.Warning("Bigscreen rejected the block.");
+        }
+
+        [HarmonyPatch(typeof(SocialBlockedTablePage), "Reload")]
+        private static class BlockedPageReloadPatch
+        {
+            private static void Postfix(SocialBlockedTablePage __instance, Il2CppSystem.Threading.Tasks.Task __result)
+            {
+                if (instance?.enabled == true)
+                    instance.blockedUsersSorting?.Start(__instance, __result);
+            }
+        }
+
+        [HarmonyPatch(typeof(SocialGraphTableDataSource), nameof(SocialGraphTableDataSource.LoadItemsWithCursor))]
+        private static class BlockedPagePrefetchPatch
+        {
+            private static bool Prefix(SocialGraphTableDataSource __instance, ref Il2CppSystem.Threading.Tasks.Task __result)
+            {
+                if (instance?.blockedUsersSorting?.SuppressPrefetch(__instance) != true)
+                    return true;
+                __result = Il2CppSystem.Threading.Tasks.Task.CompletedTask;
+                return false;
+            }
         }
 
         [HarmonyPatch(typeof(BigUI), nameof(BigUI.ShowFloatingNotification))]

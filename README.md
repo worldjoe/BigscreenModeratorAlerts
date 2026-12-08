@@ -20,6 +20,10 @@ This is an unofficial community mod, not affiliated with Bigscreen, Inc.
   In timed mode, people already present are eligible for your first 10 minutes
   in the room; people who arrive later are eligible for their first 10 minutes.
 - The same page has **Blocked users > Export** and **Import** buttons.
+- With Moderator Alerts enabled, opening **Blocked Users** fetches every page
+  and sorts by block date, newest first. Until loading finishes, the game's
+  original list is shown. Entries without a date appear last. If loading fails,
+  the original list stays in place; check the notification and MelonLoader log.
 
 ## Block-list backup
 
