@@ -16,7 +16,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-[assembly: MelonInfo(typeof(BigscreenModeratorAlerts.ModeratorAlerts), "Bigscreen Moderator Alerts", "0.5.8", "Copilot")]
+[assembly: MelonInfo(typeof(BigscreenModeratorAlerts.ModeratorAlerts), "Bigscreen Moderator Alerts", "0.5.9", "Copilot")]
 [assembly: MelonGame("Bigscreen Inc.", "Bigscreen")]
 
 namespace BigscreenModeratorAlerts
@@ -450,6 +450,7 @@ namespace BigscreenModeratorAlerts
             profile.RemoteUserId = user.LegacyUserId;
             profile.RemoteUser = user;
             profile.SocialProfile = user.SocialProfile;
+            profile.UpdateUI();
             notification.StateOnClicked = BigUIState.UserProfile;
         }
 
